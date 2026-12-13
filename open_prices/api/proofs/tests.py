@@ -382,6 +382,24 @@ class ProofUploadApiTest(TestCase):
         clean_uploaded_proofs()
         super().tearDownClass()
 
+    def test_proof_upload_rejects_unknown_fields_before_storing_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with self.settings(IMAGES_DIR=Path(directory)):
+                response = self.client.post(
+                    self.url,
+                    {**self.data, "curreny": "EUR", "ready_for_ll_processing": False},
+                )
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(
+                response.data,
+                {
+                    "curreny": ["Unknown field."],
+                    "ready_for_ll_processing": ["Unknown field."],
+                },
+            )
+            self.assertEqual(list(Path(directory).iterdir()), [])
+        self.assertFalse(Proof.all_objects.exists())
+
     def test_proof_create_wrong_endpoint(self):
         # anonymous
         response = self.client.post(reverse("api:proofs-list"), self.data)
