@@ -70,6 +70,16 @@ from open_prices.proofs.utils import (
 
 
 def base_upload(request: Request, draft: bool = False) -> Response:
+    # Some clients send read-only proof fields, which uploads have always ignored.
+    known_fields = {field.name for field in Proof._meta.fields}
+    known_fields.update(ProofUploadSerializer.Meta.fields)
+    unknown_fields = request.data.keys() - known_fields - {"csrfmiddlewaretoken"}
+    if unknown_fields:
+        return Response(
+            {key: ["Unknown field."] for key in sorted(unknown_fields)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     # build proof
     file = request.data.get("file")
     if not file:
@@ -246,6 +256,7 @@ class ProofViewSet(
         permission_classes=[],  # allow anonymous upload
     )
     def upload(self, request: Request) -> Response:
+        """Upload a proof. Unknown form fields return a 400 error before file storage."""
         return base_upload(request, draft=False)
 
     @extend_schema(request=ProofProcessWithGeminiSerializer)
